@@ -81,7 +81,7 @@ function fixNull(){for(var k in FULL){var l=null;FULL[k]=FULL[k].map(function(v)
 function setView(n){
  DAYS=n;var o={};for(var k in FULL)o[k]=FULL[k].slice(0,n*24);
  D=o;tip.style.display="none";draw();
- $("vw").innerHTML=LV.map(function(v){return '<button data-v="'+v+'"'+(v==n?' class="on"':'')+'>'+v+' j</button>'}).join("")+'<small>Clique sur le graphique pour passer à la vue suivante (1 · 3 · 7 · 15 jours)</small>';
+ $("vw").innerHTML=LV.map(function(v){return '<button data-v="'+v+'"'+(v==n?' class="on"':'')+'>'+v+' j</button>'}).join("")+'<small>Survole ou touche le graphique pour voir le détail heure par heure</small>';
 }
 function draw(){
  var N=D.t.length,n=DAYS,det=n<=3,i,bw=(R-L)/(N-1),all=D.t.concat(D.dp);
@@ -137,8 +137,10 @@ function move(e){
  var w=tip.offsetWidth,lx=e.clientX+16;if(lx+w>innerWidth-8)lx=e.clientX-w-16;
  tip.style.left=Math.max(4,lx)+"px";tip.style.top=Math.min(e.clientY+12,innerHeight-tip.offsetHeight-8)+"px";
 }
-svg.addEventListener("pointermove",move);svg.addEventListener("click",function(){setView(LV[(LV.indexOf(DAYS)+1)%LV.length])});$("vw").addEventListener("click",function(e){var v=e.target.getAttribute("data-v");if(v)setView(+v)});
-svg.addEventListener("pointerleave",function(){tip.style.display="none";var a=$("hl"),b=$("hd");if(a){a.setAttribute("opacity","0");b.setAttribute("opacity","0")}});
+svg.addEventListener("pointermove",move);svg.addEventListener("pointerdown",move);$("vw").addEventListener("click",function(e){var v=e.target.getAttribute("data-v");if(v)setView(+v)});
+function hideTip(){tip.style.display="none";var a=$("hl"),b=$("hd");if(a){a.setAttribute("opacity","0");b.setAttribute("opacity","0")}}
+svg.addEventListener("pointerleave",function(e){if(e.pointerType==="mouse")hideTip()});
+document.addEventListener("pointerdown",function(e){if(!svg.contains(e.target))hideTip()});addEventListener("scroll",hideTip,{passive:true});
 var sgT,sgN=0,sgR=[],sgI=-1;
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
 function sgShow(msg){var u=$("sg");
