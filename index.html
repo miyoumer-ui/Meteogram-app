@@ -80,6 +80,11 @@ var QS=["Une nouvelle année commence : pas besoin d’un nouveau toi, seulement
 function quote(){var d=new Date(),i=Math.round((new Date(2024,d.getMonth(),d.getDate())-new Date(2024,0,1))/864e5);return QS[i]||QS[0]}
 // Code météo estimé quand Open-Meteo n'en fournit pas (données d'exemple)
 function guessCode(cc,pr,t){return pr>=.1?(t<=0?71:61):cc>85?3:cc>45?2:cc>15?1:0}
+// Temps « principal » d'une journée : la famille de temps la plus marquante qui dure au moins 2 heures sur les 24
+function dayCode(a){var h=a;
+ var fam=function(c){return c<=1?0:c==2?2:c==3?3:c<50?45:c<56?51:(c<60||c==66||c==67)?56:(c<70||(c>=80&&c<=82))?61:c<90?71:95},cnt={},best={};
+ h.forEach(function(i){var c=D.wc[i],f=fam(c);cnt[f]=(cnt[f]||0)+1;best[f]=Math.max(best[f]||0,c)});
+ var fs=Object.keys(cnt).map(Number).sort(function(x,y){return y-x});for(var k=0;k<fs.length;k++)if(cnt[fs[k]]>=2)return best[fs[k]];return best[fs[0]]}
 // Icône animée selon le code météo WMO (0 ciel clair … 95-99 orage)
 function wxIcon(c,night,wl){
  var cloud=function(dx,dy,sc,cls,dk){return '<g transform="translate('+dx+' '+dy+') scale('+sc+')"><g class="'+cls+'"><path class="cl'+(dk?' dk':'')+'" d="M11 24a7 7 0 0 1-1-13.9A9 9 0 0 1 27 9a7.5 7.5 0 0 1 1 15z"/></g></g>'};
@@ -211,9 +216,9 @@ function draw(){
  cg.forEach(function(g){var f=function(a){return g.a.map(function(i){return a[i]})},tt=f(D.t),mxT=Math.max.apply(null,tt),mnT=Math.min.apply(null,tt),p=f(D.pr).reduce(function(a,b){return a+b},0),
   top=(hi-mxT)/(hi-lo)*100,bot=(hi-mnT)/(hi-lo)*100,pps=f(D.pp).filter(function(v){return v!=null}),pmx=pps.length?Math.max.apply(null,pps):null,rp=pmx==null?"–":pmx+" %",
   gm=Math.max.apply(null,f(D.wg)),gv=wlev(Math.max.apply(null,f(D.ws)),gm),gd='<div'+(gv?' style="color:'+WC[gv]+';font-weight:700"':'')+'>💨 '+(full?'<span class="gl">rafales </span>':'')+Math.round(gm)+' km/h</div>';
-  c+='<div class="col"><b>'+g.l+'</b>'+(n==1?wxIcon(Math.max.apply(null,f(D.wc)),isNight(D.time[g.a[1]]),Math.max.apply(null,g.a.map(function(i){return wlev(D.ws[i],D.wg[i])}))):full?ic:'')+'<div class="mm">'+(p>=.5?p.toFixed(1)+" mm":"")+'</div><div class="rng"><span style="top:calc('+top+'% - 20px)">'+Math.round(mxT)+'°C</span><i style="top:'+top+'%;height:'+(bot-top)+'%"></i><span style="top:calc('+bot+'% + 4px)'+(mnT<=0?';color:#4dabf7':'')+'">'+Math.round(mnT)+'°C'+(mnT<=0?' ❄':'')+'</span></div>'+
+  c+='<div class="col"><b>'+g.l+'</b>'+(full?wxIcon(n==1?Math.max.apply(null,f(D.wc)):dayCode(g.a),n==1&&isNight(D.time[g.a[1]]),Math.max.apply(null,g.a.map(function(i){return wlev(D.ws[i],D.wg[i])}))):'')+'<div class="mm">'+(p>=.5?p.toFixed(1)+" mm":"")+'</div><div class="rng"><span style="top:calc('+top+'% - 20px)">'+Math.round(mxT)+'°C</span><i style="top:'+top+'%;height:'+(bot-top)+'%"></i><span style="top:calc('+bot+'% + 4px)'+(mnT<=0?';color:#4dabf7':'')+'">'+Math.round(mnT)+'°C'+(mnT<=0?' ❄':'')+'</span></div>'+
   (full?'<div class="blue">🌧 '+rp+'</div><div class="v">'+Math.round(avg(f(D.ws)))+' km/h</div>'+gd+'<div class="v">'+Math.round(avg(f(D.pm)))+' hPa</div><div class="blue">rosée '+Math.round(avg(f(D.dp)))+'°C</div><div class="blue">💦 '+Math.round(avg(f(D.rh)))+' %</div><div>☁ '+Math.round(avg(f(D.cc)))+' %</div>':'<div class="blue">🌧 '+rp+'</div><div class="v">'+Math.round(avg(f(D.ws)))+' km/h</div>'+gd+'<div class="blue">💦 '+Math.round(avg(f(D.rh)))+' %</div><div>☁ '+Math.round(avg(f(D.cc)))+' %</div>')+'</div>'});
- $("cols").style.gridTemplateColumns="repeat("+cg.length+",1fr)";$("cols").className="cols"+(cg.length>6?" sm":"")+(cg.length>10?" sm2":"")+(n==1?" anim":"");$("cols").innerHTML=c;
+ $("cols").style.gridTemplateColumns="repeat("+cg.length+",1fr)";$("cols").className="cols"+(cg.length>6?" sm":"")+(cg.length>10?" sm2":"")+(n<=3?" anim":"");$("cols").innerHTML=c;
 }
 var svg=$("chart"),tip=$("tip");
 function move(e){
