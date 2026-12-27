@@ -87,7 +87,7 @@ svg text{fill:var(--fg);font-family:inherit}
 <div id="vw"></div>
 <svg id="chart" viewBox="0 0 600 360"></svg>
 <div class="cols" id="cols"></div>
-<div id="ft">Données météo : <a href="https://open-meteo.com/" target="_blank" rel="noopener">Weather data by Open-Meteo.com</a> (licence CC BY 4.0)</div>
+<div id="ft">Données météo : <span id="met" style="display:none"><a href="https://api.met.no/" target="_blank" rel="noopener">Data from MET Norway</a> (<a href="https://creativecommons.org/licenses/by/4.0/deed.fr" target="_blank" rel="noopener">CC BY 4.0</a>, données combinées) · </span><a href="https://open-meteo.com/" target="_blank" rel="noopener">Weather data by Open-Meteo.com</a> (licence CC BY 4.0)</div>
 </div>
 <div id="tip"></div>
 <script>
@@ -168,19 +168,58 @@ function avg(a){return a.reduce(function(s,v){return s+v},0)/a.length}
 function compass(d){return["N","NE","E","SE","S","SO","O","NO"][Math.round(d/45)%8]}
 function x(i){return L+(R-L)*i/(D.t.length-1)}
 function y(t){return Y0-(t-lo)/(hi-lo)*YH}
+// --- MET Norway (données de yr.no) : prévision principale des 9 premiers jours environ ---
+// Réponse gardée au moins 3 h par lieu, comme le demandent leurs conditions d'utilisation
+function metGet(lat,lon){var k=(+lat).toFixed(3)+","+(+lon).toFixed(3),c={};try{c=JSON.parse(localStorage.getItem("met"))||{}}catch(e){}
+ if(c[k]&&c[k].x>Date.now())return Promise.resolve(c[k].s);
+ var u="https://api.met.no/weatherapi/locationforecast/2.0/complete?lat="+k.replace(",","&lon="),ab=window.AbortController?new AbortController():null,to=setTimeout(function(){if(ab)ab.abort()},8000);
+ return fetch(u,ab?{signal:ab.signal}:{}).then(function(r){if(!r.ok)throw 0;var ex=Date.parse(r.headers.get("Expires"))||0;return r.json().then(function(j){
+  var s=j.properties.timeseries.map(function(e){var d=e.data,i=d.instant.details,n=d.next_1_hours||d.next_6_hours;
+   return{h:Date.parse(e.time)/36e5,n:d.next_1_hours?1:n?6:0,t:i.air_temperature,at:i.apparent_air_temperature,dp:i.dew_point_temperature,cc:i.cloud_area_fraction,ws:i.wind_speed*3.6,wd:i.wind_from_direction,pm:i.air_pressure_at_sea_level,rh:i.relative_humidity,p:n?n.details.precipitation_amount:null,c:n?metCode(n.summary.symbol_code):null}});
+  c[k]={x:Math.max(ex,Date.now()+108e5),s:s};var ks=Object.keys(c).sort(function(a,b){return c[b].x-c[a].x});ks.slice(5).forEach(function(q){delete c[q]});
+  try{localStorage.setItem("met",JSON.stringify(c))}catch(e){}return s})})
+ .catch(function(){return null}).then(function(v){clearTimeout(to);return v})}
+// Symbole MET Norway -> code météo WMO utilisé par les icônes
+function metCode(y){y=y.split("_")[0];if(y.indexOf("thunder")>=0)return 95;
+ var l=y.indexOf("light")==0?0:y.indexOf("heavy")==0?2:1,sh=y.indexOf("showers")>=0;
+ if(y.indexOf("sleet")>=0)return l==2?67:66;
+ if(y.indexOf("snow")>=0)return sh?(l==2?86:85):[71,73,75][l];
+ if(y.indexOf("rain")>=0)return sh?80+l:[61,63,65][l];
+ return{clearsky:0,fair:1,partlycloudy:2,cloudy:3,fog:45}[y]}
+// Remplace dans F les valeurs couvertes par MET Norway. Entre deux points espacés de 6 h, on garde
+// la forme heure par heure d'Open-Meteo, recalée sur MET Norway ; après le dernier point, raccord sur 12 h.
+function metMerge(F,m,off){
+ var h0=Date.parse(F.time[0]+":00Z")/36e5-off/3600,N=F.time.length,P=m.map(function(e){return{i:Math.round(e.h-h0),e:e}}).filter(function(q){return q.i>=0&&q.i<N});
+ if(!P.length)return false;
+ var turn=function(d){return((d+540)%360+360)%360-180};
+ ["t","at","dp","cc","ws","pm","rh","wd"].forEach(function(k){var A=F[k].slice(),Q=P.filter(function(q){return q.e[k]!=null&&A[q.i]!=null});
+  Q.forEach(function(q,z){var df=function(r){var d=r.e[k]-A[r.i];return k=="wd"?turn(d):d},nx=Q[z+1],d0=df(q),d1=nx?(k=="wd"?d0+turn(df(nx)-d0):df(nx)):0,len=nx?nx.i-q.i:12;
+   for(var i=q.i;i<Math.min(N,q.i+len);i++)if(A[i]!=null){var v=A[i]+d0+(d1-d0)*(i-q.i)/len;
+    F[k][i]=k=="wd"?(v%360+360)%360:k=="cc"||k=="rh"?Math.max(0,Math.min(100,v)):k=="ws"?Math.max(0,v):v}})});
+ P.forEach(function(q){var e=q.e,i,b=Math.min(N,q.i+e.n);if(!e.n||e.p==null)return;
+  var o=F.pr.slice(q.i,b),sum=o.reduce(function(a,v){return a+(v||0)},0);
+  for(i=q.i;i<b;i++){F.pr[i]=sum>.05?e.p*(o[i-q.i]||0)/sum:e.p/e.n;if(e.c!=null)F.wc[i]=e.c}});
+ for(var i=0;i<N;i++){if(F.dp[i]>F.t[i])F.dp[i]=F.t[i];if(F.wg[i]!=null&&F.wg[i]<F.ws[i])F.wg[i]=F.ws[i]}
+ return true}
+var LN=0;
 function load(lat,lon,name){
+ var id=++LN;
  $("city").textContent=name;$("st").textContent="Chargement…";
  var u="https://api.open-meteo.com/v1/forecast?latitude="+lat+"&longitude="+lon+
  "&hourly=temperature_2m,apparent_temperature,dew_point_2m,precipitation,precipitation_probability,cloud_cover,wind_speed_10m,wind_gusts_10m,wind_direction_10m,pressure_msl,relative_humidity_2m,weather_code"+
  "&daily=sunrise,sunset&wind_speed_unit=kmh&timezone=auto&forecast_days=15";
- fetch(u).then(function(r){return r.json()}).then(function(j){
-  var h=j.hourly;
+ Promise.all([fetch(u).then(function(r){return r.json()}),metGet(lat,lon)]).then(function(a){
+  if(id!=LN)return;
+  var j=a[0],h=j.hourly;
   FULL={time:h.time,t:h.temperature_2m,at:h.apparent_temperature,dp:h.dew_point_2m,pr:h.precipitation,pp:h.precipitation_probability,cc:h.cloud_cover,ws:h.wind_speed_10m,wg:h.wind_gusts_10m,wd:h.wind_direction_10m,pm:h.pressure_msl,rh:h.relative_humidity_2m,wc:h.weather_code||h.time.map(function(_,k){return guessCode(h.cloud_cover[k],h.precipitation[k],h.temperature_2m[k])})};
   $("st").textContent="Météo privée de Sha et Nico ❤️ · dernière synchro à "+new Date().toLocaleTimeString("fr-BE",{hour:"2-digit",minute:"2-digit"});
   SUN={};OFF=j.utc_offset_seconds;
   if(j.daily&&j.daily.time)j.daily.time.forEach(function(d,k){if(j.daily.sunrise[k]&&j.daily.sunset[k])SUN[d]={sr:j.daily.sunrise[k].slice(11,16),ss:j.daily.sunset[k].slice(11,16)}});
+  var ok=false;if(a[1]){var bk=JSON.stringify(FULL);try{ok=metMerge(FULL,a[1],OFF)}catch(e){FULL=JSON.parse(bk)}}
+  $("met").style.display=ok?"":"none";
   fixNull();alerts();autoTheme();setView(DAYS);
  }).catch(function(){
+  if(id!=LN)return;$("met").style.display="none";
   SUN={};OFF=null;FULL=sample();$("st").textContent="Météo privée de Sha et Nico ❤️ · pas de connexion : données d’exemple affichées";fixNull();alerts();autoTheme();setView(DAYS);
  });
 }
