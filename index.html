@@ -161,7 +161,7 @@ function alerts(){var T=FULL.time,now=nowStr(),s=0,ep=[],c=null,i,a=$("al");
  a.className=ep.some(function(e){return e.l==2})?"r":"";
  a.innerHTML=ep.slice(0,4).map(function(e){var d1=T[e.b].slice(0,10),d2=T[e.e].slice(0,10),
   w=d1==d2?dayName(d1,now)+" de "+hh(T[e.b])+" à "+hh(T[e.e],1):"de "+dayName(d1,now)+" "+hh(T[e.b])+" à "+dayName(d2,now)+" "+hh(T[e.e],1);
-  return '⚠️ <b style="color:'+WC[e.l]+'">Vent '+(e.l==2?"très fort":"fort")+'</b> '+w+', rafales jusqu’à <b>'+Math.round(e.m)+' km/h</b>'}).join(ECHO?" &nbsp; ":"<br>")+(ep.length>4?"<br>…":"");
+  return '⚠️ <b style="color:'+WC[e.l]+'">Vent '+(e.l==2?"très fort":"fort")+'</b> '+w+(e.m?', rafales jusqu’à <b>'+Math.round(e.m)+' km/h</b>':'')}).join(ECHO?" &nbsp; ":"<br>")+(ep.length>4?"<br>…":"");
  a.style.display="block"}
 var $=function(i){return document.getElementById(i)};
 function avg(a){return a.reduce(function(s,v){return s+v},0)/a.length}
@@ -201,16 +201,31 @@ function metMerge(F,m,off){
   for(i=q.i;i<b;i++){F.pr[i]=sum>.05?e.p*(o[i-q.i]||0)/sum:e.p/e.n;if(e.c!=null)F.wc[i]=e.c}});
  for(var i=0;i<N;i++){if(F.dp[i]>F.t[i])F.dp[i]=F.t[i];if(F.wg[i]!=null&&F.wg[i]<F.ws[i])F.wg[i]=F.ws[i]}
  return true}
-var LN=0;
+// Secours sans Open-Meteo : prévision construite avec MET Norway seul (ni rafales ni risque de pluie, heure de l'appareil)
+function metOnly(m){var off=-new Date().getTimezoneOffset()*60,h0=Math.floor((Date.now()/36e5+off/3600)/24)*24,last=m[m.length-1].h+off/3600-h0,N=Math.floor(last/24)*24,F={time:[]},i,f;
+ if(N<24)return null;
+ ["t","at","dp","pr","pp","cc","ws","wg","wd","pm","rh","wc"].forEach(function(k){F[k]=[];for(i=0;i<N;i++)F[k].push(k=="pp"||k=="wg"||k=="wc"?null:0)});
+ for(i=0;i<N;i++)F.time.push(new Date((h0+i)*36e5).toISOString().slice(0,16));
+ if(!metMerge(F,m,off))return null;
+ // Heures déjà passées aujourd'hui : on prolonge la première valeur connue, sans pluie
+ for(f=0;f<N&&F.wc[f]==null;)f++;if(f>=N)return null;
+ for(i=0;i<f;i++)["t","at","dp","cc","ws","wd","pm","rh"].forEach(function(k){F[k][i]=F[k][f]});
+ for(i=0;i<f;i++)F.wc[i]=guessCode(F.cc[f],0,F.t[f]);
+ return F}
+var LN=0,NOG=false;
 function load(lat,lon,name){
  var id=++LN;
  $("city").textContent=name;$("st").textContent="Chargement…";
  var u="https://api.open-meteo.com/v1/forecast?latitude="+lat+"&longitude="+lon+
  "&hourly=temperature_2m,apparent_temperature,dew_point_2m,precipitation,precipitation_probability,cloud_cover,wind_speed_10m,wind_gusts_10m,wind_direction_10m,pressure_msl,relative_humidity_2m,weather_code"+
  "&daily=sunrise,sunset&wind_speed_unit=kmh&timezone=auto&forecast_days=15";
- Promise.all([fetch(u).then(function(r){return r.json()}),metGet(lat,lon)]).then(function(a){
+ Promise.all([fetch(u).then(function(r){return r.json()}).catch(function(){return null}),metGet(lat,lon)]).then(function(a){
   if(id!=LN)return;
-  var j=a[0],h=j.hourly;
+  var j=a[0],h=j&&j.hourly;NOG=false;
+  if(!h){var F=a[1]&&metOnly(a[1]);if(!F)throw 0;
+   SUN={};OFF=null;FULL=F;NOG=true;$("met").style.display="";
+   $("st").textContent="Météo privée de Sha et Nico ❤️ · secours MET Norway à "+new Date().toLocaleTimeString("fr-BE",{hour:"2-digit",minute:"2-digit"})+" (sans rafales ni risque de pluie)";
+   fixNull();alerts();autoTheme();setView(DAYS);return}
   FULL={time:h.time,t:h.temperature_2m,at:h.apparent_temperature,dp:h.dew_point_2m,pr:h.precipitation,pp:h.precipitation_probability,cc:h.cloud_cover,ws:h.wind_speed_10m,wg:h.wind_gusts_10m,wd:h.wind_direction_10m,pm:h.pressure_msl,rh:h.relative_humidity_2m,wc:h.weather_code||h.time.map(function(_,k){return guessCode(h.cloud_cover[k],h.precipitation[k],h.temperature_2m[k])})};
   $("st").textContent="Météo privée de Sha et Nico ❤️ · dernière synchro à "+new Date().toLocaleTimeString("fr-BE",{hour:"2-digit",minute:"2-digit"});
   SUN={};OFF=j.utc_offset_seconds;
@@ -219,7 +234,7 @@ function load(lat,lon,name){
   $("met").style.display=ok?"":"none";
   fixNull();alerts();autoTheme();setView(DAYS);
  }).catch(function(){
-  if(id!=LN)return;$("met").style.display="none";
+  if(id!=LN)return;NOG=false;$("met").style.display="none";
   SUN={};OFF=null;FULL=sample();$("st").textContent="Météo privée de Sha et Nico ❤️ · pas de connexion : données d’exemple affichées";fixNull();alerts();autoTheme();setView(DAYS);
  });
 }
@@ -228,7 +243,7 @@ function sample(){var o={time:[],t:[],at:[],dp:[],pr:[],pp:[],cc:[],ws:[],wg:[],
  var t=5+3*Math.sin((i-9)/24*2*Math.PI)+Math.sin(i/30);o.t.push(t);o.at.push(t-2);o.dp.push(t-2);o.pr.push(Math.max(0,Math.sin(i/7)-.6));o.pp.push(Math.round(50+50*Math.sin(i/9)));o.cc.push(60+30*Math.sin(i/11));o.ws.push(15+6*Math.sin(i/13));o.wg.push(25);o.wd.push(220);o.pm.push(1025);o.rh.push(85)}
  o.wc=o.t.map(function(_,k){return guessCode(o.cc[k],o.pr[k],o.t[k])});return o}
 var LV=[1,3,7,15];
-function fixNull(){for(var k in FULL){var l=null;FULL[k]=FULL[k].map(function(v){if(v==null)return k=="pp"?null:(l==null?0:l);l=v;return v})}}
+function fixNull(){for(var k in FULL){var l=null;FULL[k]=FULL[k].map(function(v){if(v==null)return k=="pp"||(k=="wg"&&NOG)?null:(l==null?0:l);l=v;return v})}}
 function setView(n){
  DAYS=n;var o={};for(var k in FULL)o[k]=FULL[k].slice(0,n*24);
  D=o;tip.style.display="none";if(ECHO)drawEcho();else draw();
@@ -289,7 +304,7 @@ function draw(){
  var full=cg.length<=8;
  cg.forEach(function(g,gi){var f=function(a){return g.a.map(function(i){return a[i]})},tt=f(D.t),mxT=Math.max.apply(null,tt),mnT=Math.min.apply(null,tt),p=f(D.pr).reduce(function(a,b){return a+b},0),
   top=(hi-mxT)/(hi-lo)*100,bot=(hi-mnT)/(hi-lo)*100,pps=f(D.pp).filter(function(v){return v!=null}),pmx=pps.length?Math.max.apply(null,pps):null,rp=pmx==null?"–":pmx+" %",
-  gm=Math.max.apply(null,f(D.wg)),gv=wlev(Math.max.apply(null,f(D.ws)),gm),gd='<div'+(gv?' style="color:'+WC[gv]+';font-weight:700"':'')+'>💨 '+(full?'<span class="gl">rafales </span>':'')+Math.round(gm)+' km/h</div>';
+  gm=Math.max.apply(null,f(D.wg)),gv=wlev(Math.max.apply(null,f(D.ws)),gm),gd='<div'+(gv?' style="color:'+WC[gv]+';font-weight:700"':'')+'>💨 '+(full?'<span class="gl">rafales </span>':'')+(NOG?"–":Math.round(gm)+' km/h')+'</div>';
   c+='<div class="col"'+(fade(gi)?' style="opacity:'+(1-fade(gi)*.7)+'"':'')+'><b>'+g.l+'</b>'+(1?wxIcon(domCode(g.a),n==1&&isNight(D.time[g.a[1]]),Math.max.apply(null,g.a.map(function(i){return wlev(D.ws[i],D.wg[i])}))):'')+'<div class="mm">'+(p>=.5?p.toFixed(1)+" mm":"")+'</div><div class="rng"><span style="top:calc('+top+'% - 20px)">'+Math.round(mxT)+'°C</span><i style="top:'+top+'%;height:'+(bot-top)+'%"></i><span style="top:calc('+bot+'% + 4px)'+(mnT<=0?';color:#4dabf7':'')+'">'+Math.round(mnT)+'°C'+(mnT<=0?' ❄':'')+'</span></div>'+
   (full?'<div class="blue">🌧 '+rp+'</div><div class="v">'+Math.round(avg(f(D.ws)))+' km/h</div>'+gd+'<div class="v">'+Math.round(avg(f(D.pm)))+' hPa</div><div class="blue">rosée '+Math.round(avg(f(D.dp)))+'°C</div><div class="blue">💦 '+Math.round(avg(f(D.rh)))+' %</div><div>☁ '+Math.round(avg(f(D.cc)))+' %</div>':'<div class="blue">🌧 '+rp+'</div><div class="v">'+Math.round(avg(f(D.ws)))+' km/h</div>'+gd+'<div class="blue">💦 '+Math.round(avg(f(D.rh)))+' %</div><div>☁ '+Math.round(avg(f(D.cc)))+' %</div>')+'</div>'});
  $("cols").style.gridTemplateColumns="repeat("+cg.length+",1fr)";$("cols").className="cols"+(cg.length>6?" sm":"")+(cg.length>10?" sm2":"")+" anim";$("cols").innerHTML=c;
@@ -327,7 +342,7 @@ function drawEcho(){
   return '<div class="col"'+(fade(gi)?' style="opacity:'+(1-fade(gi)*.7)+'"':'')+'><b>'+g.l+'</b>'+wxIcon(domCode(g.a),n==1&&isNight(D.time[g.a[1]]),0)+
    '<div class="tt">'+(n==1?hiT+'°':hiT+'° <span'+(loT<=0?' style="color:#4dabf7"':'')+'>'+loT+'°</span>')+'</div>'+
    '<div class="blue">'+(n>7?'':'🌧 ')+(pp.length?mx(pp)+' %':'–')+(n==3&&p>=.1?' · '+p.toFixed(1).replace(".",",")+' mm':'')+'</div>'+
-   '<div class="gu" style="color:'+gustCol(gm)+'">'+(n>7?'':'💨 ')+Math.round(gm)+(n>7?'':' km/h')+'</div></div>'}).join("");
+   '<div class="gu" style="color:'+gustCol(gm)+'">'+(n>7?'':'💨 ')+(NOG?"–":Math.round(gm)+(n>7?'':' km/h'))+'</div></div>'}).join("");
 }
 if(ECHO)addEventListener("resize",function(){if(D)drawEcho()});
 var svg=$("chart"),tip=$("tip");
@@ -341,7 +356,7 @@ function move(e){
  tip.innerHTML='<b class="h">'+d.toLocaleDateString("fr-BE",{weekday:"long",day:"numeric",month:"short"})+" · "+D.time[i].slice(11,16)+'</b>'+
  '<span class="t">'+D.t[i].toFixed(1)+'°C</span> <span style="color:var(--mut)">ressenti '+D.at[i].toFixed(1)+'°C</span>'+(D.t[i]<=0?' <b style="color:#4dabf7">❄ gel</b>':'')+'<br>'+
  '🌧 Risque de pluie : <b>'+(D.pp[i]==null?"–":D.pp[i]+" %")+'</b><br>💧 Précipitations : <b>'+D.pr[i].toFixed(1)+' mm</b><br>'+
- '💨 Vent : <b>'+Math.round(D.ws[i])+' km/h</b> '+compass(D.wd[i])+' (rafales '+Math.round(D.wg[i])+' km/h) · <b style="color:'+(WC[wlev(D.ws[i],D.wg[i])]||'inherit')+'">'+wword(D.ws[i],D.wg[i])+'</b><br>'+
+ '💨 Vent : <b>'+Math.round(D.ws[i])+' km/h</b> '+compass(D.wd[i])+' (rafales '+(NOG?'–':Math.round(D.wg[i])+' km/h')+') · <b style="color:'+(WC[wlev(D.ws[i],D.wg[i])]||'inherit')+'">'+wword(D.ws[i],D.wg[i])+'</b><br>'+
  '☁️ Nuages : <b>'+Math.round(D.cc[i])+' %</b><br>💦 Humidité : <b>'+Math.round(D.rh[i])+' %</b> · point de rosée '+D.dp[i].toFixed(1)+'°C<br>⏲ Pression : <b>'+Math.round(D.pm[i])+' hPa</b>'+(SUN[D.time[i].slice(0,10)]?'<br>🌅 Lever '+SUN[D.time[i].slice(0,10)].sr+' · coucher '+SUN[D.time[i].slice(0,10)].ss:'');
  tip.style.display="block";
  var w=tip.offsetWidth,lx=e.clientX+16;if(lx+w>innerWidth-8)lx=e.clientX-w-16;
