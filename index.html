@@ -61,6 +61,22 @@ svg text{fill:var(--fg);font-family:inherit}
 @keyframes wxgust{from{stroke-dashoffset:62}to{stroke-dashoffset:0}}
 @media (prefers-reduced-motion:reduce){.anim *{animation:none!important}}
 @media (max-width:520px){.col .gl{display:none}}.sm2 .wxb{height:44px}.sm2 .wxb .wi{width:32px}.sm2 .wxb svg[aria-label]{width:24px}#vw small.q{font-style:italic;font-size:13px;line-height:1.45;color:var(--fg);opacity:.78;max-width:560px;margin:6px auto 0;padding:0 6px}
+/* Écran de l'Echo Show 5 (720 x 360), seulement avec ?ecran=echo dans l'adresse : tout tient sans défiler */
+.echo body{overflow:hidden}.echo .wrap{max-width:none;height:100vh;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+.echo header{display:block;padding:7px 0 0 78px;height:20px;flex:none;text-align:left}.echo header h1{font-size:19px;line-height:20px;margin:0;white-space:nowrap}
+.echo #sw,.echo #ft,.echo #vw small{display:none!important}
+.echo #st{text-align:left;padding:2px 0 0 78px;height:17px;line-height:17px;flex:none;white-space:nowrap}
+.echo #vw{position:absolute;top:8px;right:10px;padding:0;flex-wrap:nowrap}.echo #vw button{height:38px;min-width:50px;padding:0 10px;font-size:16px}
+.echo #al{display:block;margin:8px 10px 0;padding:0 10px;height:24px;line-height:24px;border-radius:7px;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:none}
+.echo #al.q{background:none;border:0;text-align:center;font-style:italic;opacity:.78}
+.echo svg#chart{flex:1;min-height:0;height:0}
+.echo .cols{flex:none;height:130px;padding:0;margin:0 0 0 30px}
+.echo .col{padding:4px 0 0;font-size:13px;line-height:17px;overflow:hidden;white-space:nowrap}.echo .col b{font-size:13px;margin:0;line-height:16px}
+.echo .col .wxb{height:40px;margin:0}.echo .col .wxb .wi{width:42px;height:35px}.echo .col div{margin:0}
+.echo .col .tt{font-size:15px;font-weight:700;line-height:20px}.echo .col .tt span{color:var(--mut);font-weight:600}
+.echo .col .gu{font-weight:700}
+.echo .n15 .col{font-size:11.5px}.echo .n15 .col b{font-size:11.5px}.echo .n15 .col .wxb .wi{width:32px;height:27px}.echo .n15 .col .tt{font-size:12.5px}
+.echo{--g0:#2b8a3e;--g1:#b07d00}.echo[data-theme=dark]{--g0:#69db7c;--g1:#ffd43b}
 </style>
 </head>
 <body>
@@ -114,6 +130,8 @@ function wxIcon(c,night,wl){
  if(wl===-1)return s;
  var w=wl?'<svg class="wx" viewBox="0 0 48 16" width="38" height="13" aria-label="vent"><path class="gust w'+wl+'" d="M4 4H30q5 0 5-3"/><path class="gust w'+wl+'" d="M2 9H40" style="animation-delay:.4s"/><path class="gust w'+wl+'" d="M8 14H28q5 0 5 3" style="animation-delay:.8s"/></svg>':'';
  return '<div class="wxb"><svg class="wx wi" viewBox="0 0 48 40" width="54" height="45" role="img">'+s+'</svg>'+w+'</div>'}
+// Affichage pour l’Echo Show 5 : seulement avec ?ecran=echo, le smartphone garde le sien
+var ECHO=/[?&]ecran=echo\b/.test(location.search),VW=600,Y0=250,YH=210;if(ECHO)document.documentElement.classList.add("echo");
 var L=30,R=596,YB=325,WT=356,WB=420,D=null,FULL=null,DAYS=7,lo=0,hi=1,SUN={},OFF=null;
 var WC=["","#e8590c","#e03131"];
 // Force du vent : 0 normal, 1 fort (rafales >= 50 km/h), 2 très fort (rafales >= 75 km/h)
@@ -131,17 +149,17 @@ function alerts(){var T=FULL.time,now=nowStr(),s=0,ep=[],c=null,i,a=$("al");
  for(i=s;i<Math.min(T.length,s+168);i++){var l=wlev(FULL.ws[i],FULL.wg[i]);
   if(!l)continue;
   if(c&&c.e==i-1){c.e=i;c.l=Math.max(c.l,l);c.m=Math.max(c.m,FULL.wg[i])}else{c={b:i,e:i,l:l,m:FULL.wg[i]};ep.push(c)}}
- if(!ep.length){a.style.display="none";return}
+ if(!ep.length){if(ECHO){a.className="q";a.textContent="✦ "+quote();return}a.style.display="none";return}
  a.className=ep.some(function(e){return e.l==2})?"r":"";
  a.innerHTML=ep.slice(0,4).map(function(e){var d1=T[e.b].slice(0,10),d2=T[e.e].slice(0,10),
   w=d1==d2?dayName(d1,now)+" de "+hh(T[e.b])+" à "+hh(T[e.e],1):"de "+dayName(d1,now)+" "+hh(T[e.b])+" à "+dayName(d2,now)+" "+hh(T[e.e],1);
-  return '⚠️ <b style="color:'+WC[e.l]+'">Vent '+(e.l==2?"très fort":"fort")+'</b> '+w+', rafales jusqu’à <b>'+Math.round(e.m)+' km/h</b>'}).join("<br>")+(ep.length>4?"<br>…":"");
+  return '⚠️ <b style="color:'+WC[e.l]+'">Vent '+(e.l==2?"très fort":"fort")+'</b> '+w+', rafales jusqu’à <b>'+Math.round(e.m)+' km/h</b>'}).join(ECHO?" &nbsp; ":"<br>")+(ep.length>4?"<br>…":"");
  a.style.display="block"}
 var $=function(i){return document.getElementById(i)};
 function avg(a){return a.reduce(function(s,v){return s+v},0)/a.length}
 function compass(d){return["N","NE","E","SE","S","SO","O","NO"][Math.round(d/45)%8]}
 function x(i){return L+(R-L)*i/(D.t.length-1)}
-function y(t){return 250-(t-lo)/(hi-lo)*210}
+function y(t){return Y0-(t-lo)/(hi-lo)*YH}
 function load(lat,lon,name){
  $("city").textContent=name;$("st").textContent="Chargement…";
  var u="https://api.open-meteo.com/v1/forecast?latitude="+lat+"&longitude="+lon+
@@ -166,7 +184,7 @@ var LV=[1,3,7,15];
 function fixNull(){for(var k in FULL){var l=null;FULL[k]=FULL[k].map(function(v){if(v==null)return k=="pp"?null:(l==null?0:l);l=v;return v})}}
 function setView(n){
  DAYS=n;var o={};for(var k in FULL)o[k]=FULL[k].slice(0,n*24);
- D=o;tip.style.display="none";draw();
+ D=o;tip.style.display="none";if(ECHO)drawEcho();else draw();
  $("vw").innerHTML=LV.map(function(v){return '<button data-v="'+v+'"'+(v==n?' class="on"':'')+'>'+v+' j</button>'}).join("")+'<small class="q">✦ '+quote()+'</small>';
 }
 function draw(){
@@ -225,9 +243,44 @@ function draw(){
   (full?'<div class="blue">🌧 '+rp+'</div><div class="v">'+Math.round(avg(f(D.ws)))+' km/h</div>'+gd+'<div class="v">'+Math.round(avg(f(D.pm)))+' hPa</div><div class="blue">rosée '+Math.round(avg(f(D.dp)))+'°C</div><div class="blue">💦 '+Math.round(avg(f(D.rh)))+' %</div><div>☁ '+Math.round(avg(f(D.cc)))+' %</div>':'<div class="blue">🌧 '+rp+'</div><div class="v">'+Math.round(avg(f(D.ws)))+' km/h</div>'+gd+'<div class="blue">💦 '+Math.round(avg(f(D.rh)))+' %</div><div>☁ '+Math.round(avg(f(D.cc)))+' %</div>')+'</div>'});
  $("cols").style.gridTemplateColumns="repeat("+cg.length+",1fr)";$("cols").className="cols"+(cg.length>6?" sm":"")+(cg.length>10?" sm2":"")+" anim";$("cols").innerHTML=c;
 }
+// Couleur des rafales sur l’Echo : vert, jaune dès 30 km/h, puis orange (50) et rouge (75) comme ailleurs
+function gustCol(g){return g>=75?WC[2]:g>=50?WC[1]:g>=30?"var(--g1)":"var(--g0)"}
+// Version Echo : une courbe basse alignée sur une colonne par jour (ou par tranche de 3 h en vue 1 jour)
+function drawEcho(){
+ var N=D.t.length,n=DAYS,c=$("chart"),W=c.clientWidth||720,H=c.clientHeight||160,i,k,s="",cg=[],order=[],groups={},det=n==3;
+ VW=W;L=30;R=W;var bw=(R-L)/N,B=H-(det?16:4),T0=14;
+ x=function(i){return L+(i+.5)*bw};
+ lo=Math.floor(Math.min.apply(null,D.t))-1;hi=Math.ceil(Math.max.apply(null,D.t))+1;Y0=B-4;YH=B-4-T0;
+ c.setAttribute("viewBox","0 0 "+W+" "+H);
+ s='<defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" y1="'+y(hi)+'" x2="0" y2="'+y(lo)+'"><stop offset="0" stop-color="#9af58a"/><stop offset=".55" stop-color="#7ff0b8"/><stop offset="1" stop-color="#5fdcf5"/></linearGradient></defs>';
+ D.time.forEach(function(tm,i){var dd=tm.slice(0,10);if(!groups[dd]){groups[dd]=[];order.push(dd)}groups[dd].push(i)});
+ for(i=0;i<N;i++)s+='<rect x="'+(x(i)-bw/2).toFixed(1)+'" y="0" width="'+(bw+.3).toFixed(1)+'" height="'+B+'" fill="var(--'+(isNight(D.time[i])?"night":"day")+')"/>';
+ order.forEach(function(dd,k){if(k){var gx=(x(groups[dd][0])-bw/2).toFixed(1);s+='<line x1="'+gx+'" x2="'+gx+'" y1="0" y2="'+H+'" stroke="var(--grid)"/>'}});
+ var st=hi-lo>14?5:hi-lo>7?3:2;
+ for(k=Math.ceil(lo/st)*st;k<=hi;k+=st)if(y(k)>8&&y(k)<B-3)s+='<line x1="'+L+'" x2="'+R+'" y1="'+y(k)+'" y2="'+y(k)+'" stroke="'+(k==0?"#4dabf7":"var(--grid)")+'"'+(k==0?' stroke-dasharray="6 3" stroke-width="1.5"':'')+'/><text x="25" y="'+(y(k)+4)+'" font-size="12" font-weight="600" text-anchor="end"'+(k==0?' style="fill:#4dabf7"':'')+'>'+k+'°</text>';
+ var ks=Math.min(16,B*.45/Math.max(1,Math.max.apply(null,D.pr))),bd=Math.min(14,Math.max(1.5,bw*.8));
+ for(i=0;i<N;i++)if(D.pr[i]>.02)s+='<rect x="'+(x(i)-bd/2).toFixed(1)+'" y="'+(B-D.pr[i]*ks).toFixed(1)+'" width="'+bd.toFixed(1)+'" height="'+(D.pr[i]*ks).toFixed(1)+'" fill="var(--blue)"/>';
+ var tp="";for(i=0;i<N;i++)tp+=(i?"L":"M")+x(i).toFixed(1)+" "+y(D.t[i]).toFixed(1)+" ";
+ s+='<path d="'+tp+'" fill="none" stroke="url(#g)" stroke-width="3" stroke-linejoin="round"/>';
+ if(det)for(i=6;i<N;i+=6)if(i%24)s+='<text x="'+x(i)+'" y="'+(H-3)+'" font-size="11.5" font-weight="600" text-anchor="middle">'+(+D.time[i].slice(11,13))+'h</text>';
+ var now=nowStr(),ni=-1;for(i=0;i<N;i++)if(D.time[i].slice(0,13)==now.slice(0,13)){ni=i;break}
+ if(ni>=0){var nx=x(ni)+bw*(now.slice(14,16)/60);s+='<line x1="'+nx+'" x2="'+nx+'" y1="0" y2="'+B+'" stroke="#e64980" stroke-width="1.6" stroke-dasharray="4 3"/><text x="'+(nx>R-80?nx-4:nx+4)+'" y="11" font-size="11" font-weight="700" text-anchor="'+(nx>R-80?"end":"start")+'" style="fill:#e64980">maintenant</text>'}
+ s+='<line x1="'+L+'" x2="'+R+'" y1="'+B+'" y2="'+B+'" stroke="var(--fg)" stroke-width="1.2"/><line id="hl" y1="0" y2="'+B+'" stroke="var(--fg)" opacity="0"/><circle id="hd" r="5" fill="var(--card)" stroke="var(--fg)" stroke-width="2" opacity="0"/>';
+ c.innerHTML=s;
+ if(n==1)for(k=0;k<8;k++)cg.push({l:k*3+"h",a:[k*3,k*3+1,k*3+2]});
+ else order.forEach(function(dd){var dt=new Date(dd+"T12:00");cg.push({l:n>7?dt.toLocaleDateString("fr-BE",{weekday:"narrow"}).toUpperCase()+" "+dt.getDate():dt.toLocaleDateString("fr-BE",{weekday:n==3?"long":"short",day:"numeric"}).replace(".","").toUpperCase(),a:groups[dd]})});
+ $("cols").className="cols anim n"+n;$("cols").style.gridTemplateColumns="repeat("+cg.length+",1fr)";
+ $("cols").innerHTML=cg.map(function(g){var f=function(a){return g.a.map(function(i){return a[i]}).filter(function(v){return v!=null})},mx=function(a){return Math.max.apply(null,a)},
+  tt=f(D.t),hiT=Math.round(mx(tt)),loT=Math.round(Math.min.apply(null,tt)),p=f(D.pr).reduce(function(a,b){return a+b},0),pp=f(D.pp),gm=mx(f(D.wg));
+  return '<div class="col"><b>'+g.l+'</b>'+wxIcon(n==1?mx(f(D.wc)):dayCode(g.a),n==1&&isNight(D.time[g.a[1]]),0)+
+   '<div class="tt">'+(n==1?hiT+'°':hiT+'° <span'+(loT<=0?' style="color:#4dabf7"':'')+'>'+loT+'°</span>')+'</div>'+
+   '<div class="blue">'+(n>7?'':'🌧 ')+(pp.length?mx(pp)+' %':'–')+(n==3&&p>=.1?' · '+p.toFixed(1).replace(".",",")+' mm':'')+'</div>'+
+   '<div class="gu" style="color:'+gustCol(gm)+'">'+(n>7?'':'💨 ')+Math.round(gm)+(n>7?'':' km/h')+'</div></div>'}).join("");
+}
+if(ECHO)addEventListener("resize",function(){if(D)drawEcho()});
 var svg=$("chart"),tip=$("tip");
 function move(e){
- if(!D)return;var r=svg.getBoundingClientRect(),vx=(e.clientX-r.left)/r.width*600,N=D.t.length;
+ if(!D)return;var r=svg.getBoundingClientRect(),vx=(e.clientX-r.left)/r.width*VW,N=D.t.length;
  var i=Math.max(0,Math.min(N-1,Math.round((vx-L)/(R-L)*(N-1))));
  var hl=$("hl"),hd=$("hd");if(!hl)return;
  hl.setAttribute("x1",x(i));hl.setAttribute("x2",x(i));hl.setAttribute("opacity",".35");
