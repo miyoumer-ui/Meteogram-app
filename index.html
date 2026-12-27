@@ -65,7 +65,7 @@ svg text{fill:var(--fg);font-family:inherit}
 .echo body{overflow:hidden;background:#000}.echo .wrap{max-width:none;height:100vh;min-height:0;background:#0b0b0c}
 .echo header,.echo #st,.echo #al,.echo #vw,.echo #cols,.echo #ft{display:none!important}
 .echo svg#chart{width:100vw;height:100vh;touch-action:none;user-select:none;-webkit-user-select:none}
-.echo #tip{font-size:17px}.echo #tip .t{font-size:26px}
+.echo #tip{font-size:21px;line-height:1.35;padding:10px 16px;white-space:nowrap}.echo #tip .t{font-size:44px;line-height:1.1}.echo #tip b.h{text-transform:none}.echo #tip b.h::first-letter{text-transform:uppercase}
 .echo{--g0:#69db7c;--g1:#ffd43b;--g2:#ff9f43;--g3:#ff6b6b;--rain:#8ab4f8}
 </style>
 </head>
@@ -381,6 +381,8 @@ function move(e){
  '🌧 Risque de pluie : <b>'+(D.pp[i]==null?"–":D.pp[i]+" %")+'</b><br>💧 Précipitations : <b>'+D.pr[i].toFixed(1)+' mm</b><br>'+
  '💨 Vent : <b>'+Math.round(D.ws[i])+' km/h</b> '+compass(D.wd[i])+' (rafales '+(NOG?'–':Math.round(D.wg[i])+' km/h')+') · <b style="color:'+(WC[wlev(D.ws[i],D.wg[i])]||'inherit')+'">'+wword(D.ws[i],D.wg[i])+'</b><br>'+
  '☁️ Nuages : <b>'+Math.round(D.cc[i])+' %</b><br>💦 Humidité : <b>'+Math.round(D.rh[i])+' %</b> · point de rosée '+D.dp[i].toFixed(1)+'°C<br>⏲ Pression : <b>'+Math.round(D.pm[i])+' hPa</b>'+(SUN[D.time[i].slice(0,10)]?'<br>🌅 Lever '+SUN[D.time[i].slice(0,10)].sr+' · coucher '+SUN[D.time[i].slice(0,10)].ss:'');
+ // Echo : seulement la date, l’heure, la température, le ressenti et le vent
+ if(ECHO)tip.innerHTML='<b class="h">'+d.toLocaleDateString("fr-BE",{weekday:"long",day:"numeric",month:"short"})+" · "+(+D.time[i].slice(11,13))+' h</b><span class="t">'+Math.round(D.t[i])+'°</span><br>Ressenti <b>'+Math.round(D.at[i])+'°</b><br>Vent <b>'+Math.round(D.ws[i])+' km/h</b>';
  tip.style.display="block";
  var w=tip.offsetWidth,lx=e.clientX+16;if(lx+w>innerWidth-8)lx=e.clientX-w-16;
  tip.style.left=Math.max(4,lx)+"px";tip.style.top=Math.min(e.clientY+12,innerHeight-tip.offsetHeight-8)+"px";
